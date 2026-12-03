@@ -22,34 +22,40 @@ jobs:
         with:
           ref: refs/heads/longhorn
 
-      - name: Find longhorn-* branches missing build.yml
+      - name: Find longhorn-* branches whose build.yml is missing or outdated
         id: branches
         run: |
-          if [[ ! -f .github/workflows/build.yml ]]; then
+          if ! source_blob=$(git rev-parse --verify --quiet "HEAD:.github/workflows/build.yml"); then
             echo ".github/workflows/build.yml not found on longhorn branch"
             exit 1
           fi
 
           git fetch --depth=1 origin 'refs/heads/longhorn-*:refs/remotes/origin/longhorn-*'
 
-          missing_branches=()
+          target_branches=()
           while IFS= read -r branch; do
             if [[ -z "${branch}" ]]; then
               continue
             fi
-            if git cat-file -e "origin/${branch}:.github/workflows/build.yml" 2>/dev/null; then
-              echo "Skipping ${branch}: .github/workflows/build.yml already exists."
+            target_blob=$(git rev-parse --verify --quiet "origin/${branch}:.github/workflows/build.yml" || true)
+            if [[ "${target_blob}" == "${source_blob}" ]]; then
+              echo "Skipping ${branch}: .github/workflows/build.yml is up to date."
               continue
             fi
-            missing_branches+=("${branch}")
+            if [[ -z "${target_blob}" ]]; then
+              echo "${branch}: .github/workflows/build.yml is missing."
+            else
+              echo "${branch}: .github/workflows/build.yml differs from longhorn branch."
+            fi
+            target_branches+=("${branch}")
           done < <(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/longhorn-*')
 
-          if [[ "${#missing_branches[@]}" -eq 0 ]]; then
-            echo "No longhorn-* branches missing build.yml."
+          if [[ "${#target_branches[@]}" -eq 0 ]]; then
+            echo "All longhorn-* branches have an up-to-date build.yml."
             echo "branches=[]" >>"$GITHUB_OUTPUT"
             echo "has_branches=false" >>"$GITHUB_OUTPUT"
           else
-            branches_json="$(jq -nc '$ARGS.positional' --args "${missing_branches[@]}")"
+            branches_json="$(jq -nc '$ARGS.positional' --args "${target_branches[@]}")"
             echo "Target branches: ${branches_json}"
             echo "branches=${branches_json}" >>"$GITHUB_OUTPUT"
             echo "has_branches=true" >>"$GITHUB_OUTPUT"
@@ -95,13 +101,13 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
           base: ${{ matrix.branch }}
-          branch: "chore/add-build-workflow-${{ matrix.branch }}"
+          branch: "chore/sync-build-workflow-${{ matrix.branch }}"
           delete-branch: true
           sign-commits: true
           signoff: true
           author: Longhorn GitHub Bot <67932897+longhorn-io-github-bot@users.noreply.github.com>
           committer: Longhorn GitHub Bot <67932897+longhorn-io-github-bot@users.noreply.github.com>
-          commit-message: "chore(workflow): add build.yml"
-          title: "chore(workflow): add build.yml"
+          commit-message: "chore(workflow): sync build.yml"
+          title: "chore(workflow): sync build.yml"
           body: |
-            Copy `.github/workflows/build.yml` from `longhorn` branch to `${{ matrix.branch }}`.
+            Copy `.github/workflows/build.yml` from `longhorn` branch to `${{ matrix.branch }}`, as it is missing or differs.
