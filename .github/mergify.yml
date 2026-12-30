@@ -1,7 +1,7 @@
 pull_request_rules:
 - name: Automatically merge PRs
   conditions:
-  - check-success="Build binaries"
+  - check-success="Build and test"
   - "#approved-reviews-by>=2"
   - approved-reviews-by=@longhorn/maintainer
   actions:
@@ -10,7 +10,7 @@ pull_request_rules:
 
 - name: Automatically merge Renovate PRs
   conditions:
-  - check-success="Build binaries"
+  - check-success="Build and test"
   - "#approved-reviews-by>=1"
   - author = renovate[bot]
   actions:
@@ -19,7 +19,7 @@ pull_request_rules:
 
 - name: Automatically approve Renovate PRs
   conditions:
-  - check-success="Build binaries"
+  - check-success="Build and test"
   - author = renovate[bot]
   actions:
     review:
@@ -27,7 +27,7 @@ pull_request_rules:
 
 - name: Automatically merge Backport PRs
   conditions:
-  - check-success="Build binaries"
+  - check-success="Build and test"
   - "#approved-reviews-by>=1"
   - author = mergify[bot]
   actions:
